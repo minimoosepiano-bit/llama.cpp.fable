@@ -582,6 +582,11 @@ struct common_params {
     bool no_extra_bufts    = false; // disable extra buffer types (used for weight repacking)
     bool no_host           = false; // bypass host buffer allowing extra buffers to be used
 
+    bool    moe_stream           = false; // stream MoE expert weights from disk asynchronously
+    int32_t moe_stream_cache_mib = 0;     // resident budget for streamed experts in MiB, 0 = unlimited
+    int32_t moe_stream_prefetch  = 1;     // layers ahead to prefetch predicted experts
+    int32_t moe_stream_threads   = 4;     // background prefetch threads
+
     bool single_turn       = false; // single turn chat conversation
 
     ggml_type cache_type_k = GGML_TYPE_F16; // KV cache data type for the K

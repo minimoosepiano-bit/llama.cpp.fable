@@ -2406,6 +2406,35 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         }
     ).set_env("LLAMA_ARG_DIO"));
     add_opt(common_arg(
+        {"--moe-stream"},
+        string_format("stream MoE expert weights from disk asynchronously instead of keeping them all resident; requires mmap and experts in system memory, see --cpu-moe (default: %s)", params.moe_stream ? "enabled" : "disabled"),
+        [](common_params & params) {
+            params.moe_stream = true;
+        }
+    ).set_env("LLAMA_ARG_MOE_STREAM"));
+    add_opt(common_arg(
+        {"--moe-stream-cache"}, "MIB",
+        string_format("resident memory budget for streamed MoE experts in MiB, 0 = unlimited; least recently used experts are dropped when exceeded (default: %d)", params.moe_stream_cache_mib),
+        [](common_params & params, int value) {
+            params.moe_stream_cache_mib = value;
+            params.moe_stream = true;
+        }
+    ).set_env("LLAMA_ARG_MOE_STREAM_CACHE"));
+    add_opt(common_arg(
+        {"--moe-stream-prefetch"}, "N",
+        string_format("number of layers ahead to prefetch predicted experts when streaming (default: %d)", params.moe_stream_prefetch),
+        [](common_params & params, int value) {
+            params.moe_stream_prefetch = value;
+        }
+    ).set_env("LLAMA_ARG_MOE_STREAM_PREFETCH"));
+    add_opt(common_arg(
+        {"--moe-stream-threads"}, "N",
+        string_format("number of background prefetch threads for streamed MoE experts (default: %d)", params.moe_stream_threads),
+        [](common_params & params, int value) {
+            params.moe_stream_threads = value;
+        }
+    ).set_env("LLAMA_ARG_MOE_STREAM_THREADS"));
+    add_opt(common_arg(
         {"--numa"}, "TYPE",
         "attempt optimizations that help on some NUMA systems\n"
         "- distribute: spread execution evenly over all nodes\n"
