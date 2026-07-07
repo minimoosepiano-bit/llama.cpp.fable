@@ -5,6 +5,7 @@
 #include "llama-hparams.h"
 #include "llama-impl.h"
 #include "llama-mmap.h"
+#include "llama-moe-stream.h"
 #include "llama-cparams.h"
 #include "llama-model-loader.h"
 
@@ -1503,7 +1504,8 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         }
     }
 
-    ml.init_mappings(true, use_mlock ? &pimpl->mlock_mmaps : nullptr);
+    // when streaming experts from disk there is no point in prefetching the whole file at load
+    ml.init_mappings(!params.moe_stream, use_mlock ? &pimpl->mlock_mmaps : nullptr);
     pimpl->mappings.reserve(ml.mappings.size());
 
     // create the backend buffers
@@ -1635,6 +1637,29 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
     if (use_mmap_buffer) {
         for (auto & mapping : ml.mappings) {
             pimpl->mappings.emplace_back(std::move(mapping));
+        }
+    }
+
+    if (params.moe_stream) {
+        if (use_mlock) {
+            LLAMA_LOG_WARN("%s: MoE expert streaming is incompatible with mlock, disabled\n", __func__);
+        } else if (pimpl->mappings.empty()) {
+            LLAMA_LOG_WARN("%s: MoE expert streaming requires mmap, disabled\n", __func__);
+        } else {
+            std::vector<std::pair<void *, size_t>> ranges;
+            ranges.reserve(pimpl->mappings.size());
+            for (const auto & mapping : pimpl->mappings) {
+                ranges.emplace_back(mapping->addr(), mapping->size());
+            }
+            llama_moe_stream_params sparams = {
+                /*.cache_bytes =*/ (size_t) params.moe_stream_cache_mib * 1024u * 1024u,
+                /*.n_prefetch  =*/ std::max(0, params.moe_stream_prefetch),
+                /*.n_threads   =*/ params.moe_stream_threads,
+            };
+            moe_streamer = std::make_unique<llama_moe_streamer>(*this, ranges, sparams);
+            if (!moe_streamer->active()) {
+                moe_streamer.reset();
+            }
         }
     }
 
@@ -2309,6 +2334,9 @@ llama_model_params llama_model_default_params() {
         /*.progress_callback           =*/ nullptr,
         /*.progress_callback_user_data =*/ nullptr,
         /*.kv_overrides                =*/ nullptr,
+        /*.moe_stream_cache_mib        =*/ 0,
+        /*.moe_stream_prefetch         =*/ 1,
+        /*.moe_stream_threads          =*/ 4,
         /*.vocab_only                  =*/ false,
         /*.use_mmap                    =*/ true,
         /*.use_direct_io               =*/ false,
@@ -2317,6 +2345,7 @@ llama_model_params llama_model_default_params() {
         /*.use_extra_bufts             =*/ true,
         /*.no_host                     =*/ false,
         /*.no_alloc                    =*/ false,
+        /*.moe_stream                  =*/ false,
     };
 
     return result;

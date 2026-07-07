@@ -7,6 +7,7 @@
 #include "llama-adapter.h"
 #include "llama-impl.h"
 #include "llama-memory.h"
+#include "llama-moe-stream.h"
 
 #include "ggml-cpp.h"
 #include "ggml-opt.h"
@@ -340,6 +341,9 @@ private:
     ggml_backend_sched_ptr sched;
 
     bool sched_need_reserve = true;
+
+    // eval callback hook used when the model streams MoE experts from disk
+    llama_moe_stream_hook moe_hook;
 
     ggml_backend_t backend_cpu = nullptr;
     std::vector<ggml_backend_ptr> backends;

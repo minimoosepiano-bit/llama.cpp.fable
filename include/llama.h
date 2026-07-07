@@ -318,6 +318,12 @@ extern "C" {
         // override key-value pairs of the model meta data
         const struct llama_model_kv_override * kv_overrides;
 
+        // MoE expert streaming (see moe_stream below): resident memory budget in MiB for
+        // streamed expert weights (0 = unlimited), prefetch depth in layers, IO threads
+        uint32_t moe_stream_cache_mib;
+        int32_t  moe_stream_prefetch;
+        int32_t  moe_stream_threads;
+
         // Keep the booleans together to avoid misalignment during copy-by-value.
         bool vocab_only;      // only load the vocabulary, no weights
         bool use_mmap;        // use mmap if possible
@@ -327,6 +333,8 @@ extern "C" {
         bool use_extra_bufts; // use extra buffer types (used for weight repacking)
         bool no_host;         // bypass host buffer allowing extra buffers to be used
         bool no_alloc;        // only load metadata and simulate memory allocations
+        bool moe_stream;      // stream MoE expert weights from disk asynchronously instead of
+                              // keeping them all resident (requires mmap and experts in system memory)
     };
 
     struct llama_sampler_seq_config {
